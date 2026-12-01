@@ -1,0 +1,108 @@
+---
+title: "final project cop2073"
+output: html_document
+date: "2026-11-19"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+Section 1 - Libraries
+```{r}
+library(ggplot2)
+library(dplyr)
+library(lmtest)
+```
+
+Section 2 - Summary
+
+  The dataset i will use is a simulated Retail Sales dataset found on kaggle. https://www.kaggle.com/datasets/danielsowah123/retail-sales-dataset?resource=download
+It includes 18045 observations from many different simulated stores.
+This project will apply my knowledge with datasets and with R to do analysis on a dataset of my choice. The data collection contains raw data about customers, products, prices, payments, etc. This dataset also intentionally has inconsistencies which would be useful in learn proper data analytics. I ask the question whether Online or In-person stores make more profits and through statistical analysis I determine in this dataset what is the optimal storefront based on profits. 
+  First I will read in the dataset and do proper data cleaning where I remove any observations that have a single missing variable. Then I will produce some simple graphs to get a better look at the data. I will then use a statistical test that fits to determine whether to accept or reject the null hypothesis.
+
+
+Section 3 - Purpose
+
+I plan to use this dataset to answer the question on whether In person or Online stores make more money.
+# Null Hypothesis: Online stores and retail stores make similar profits.
+# Alternative Hypothesis: Online stores and retail stores do not make similar profits.
+This question whether online or in-person stores are more profitable is important for other businesses to reference when they are deciding on creating an online or in-person storefront.
+
+
+Section 4 - Data
+
+```{r}
+data <- read.csv("Sales_transactions_2022_2025.csv")
+
+# first, gather useful information from this dataset
+c("Rows missing data: ", sum(!complete.cases(data)))  # determine the amount of rows with missing data
+data_clean <- data %>%
+  select(Profit, Sales_Channel, Quantity, Discount_Percentage, Unit_Price) %>%
+  na.omit() %>%
+  mutate(Sales_Channel = factor(Sales_Channel),       # Sales_Channel needs to be changed to a factor variable 
+         Sales_Channel = relevel(Sales_Channel, ref = "Retail Store"),)
+head(data_clean)
+
+c("number of columns (variables): ", ncol(data_clean)) # amount of variables 
+n <- nrow(data_clean)                                # sample size from the number of observations
+c("sample size: ", n)                                  # there were 3908 rows removed due to missing data
+```
+
+Section 5 - Exploratory Data Analysis
+
+```{r}
+# Display three different visualizations; profit distribution, a Profit per Sales Channel boxplot, and a Sales Amount per Sales Channel bar graph.
+
+# Profit Distribution
+ggplot(data_clean, aes(x=Profit)) + geom_histogram(bins=30) +
+  labs(title= "Profit Distribution", x= "Profit", y= "Purchases")
+
+# Profit per Sales Channel
+ggplot(data_clean, aes(x=Sales_Channel, y=Profit)) + geom_boxplot() +
+  labs(title= "Profit per Sales Channel", x= "Sales Channel", y= "Profit")
+
+# This graph shows the total sales per sales channel
+ggplot(data_clean, aes(x= Sales_Channel)) + geom_bar() +
+  labs(title= "Total Sales per Sales Channel", x= "Sales Channel", y= "Sales Amount")
+```
+
+```{r}
+# Perform a t-test to determine if there is any significance between profit and storefront type
+online <- data_clean$Profit[data_clean$Sales_Channel == "Online"]
+retail <- data_clean$Profit[data_clean$Sales_Channel == "Retail Store"]
+
+t_test <- t.test(online, retail)
+t_test
+```
+
+```{r}
+# this is the model for the regression analysis
+model <- lm(Profit ~ Sales_Channel + Quantity + Discount_Percentage + Unit_Price, data = data_clean)
+
+# coefficient table to find p-values and coefficients for each variable
+coef(model)
+summary(model)$coefficients
+```
+
+```{r}
+# graph the linear model over the actual data
+data_clean$Predicted_Profit <- predict(model)
+ggplot(data_clean, aes(x = Predicted_Profit, y = Profit)) +
+  geom_point() +
+  geom_abline() +
+  labs(title = "Actual vs. Predicted Profit", x = "Predicted Profit", y = "Actual Profit")
+```
+
+
+Section 6 - Results
+
+First, after doing a t-test we can determine that the p-value is 0.941 which is greater than 0.05. This means that there is no evidence that online or in-person retail stores make more profits. Therefore we fail to reject the null hypothesis. The 95% confidence interval is between -4.7 and 4.4 which means the profit difference mean would lie in the interval of -4.7 to 4.4. This data is all a simulation and not real data. In the box plots show a lot of outliers in both online and in-person but we can ignore the B2B and phone orders. For the linear model, this coefficient table tells us what the regression function looks like and how each variable affects the model. The regression model function would be: Profit = -47.01 + 2.46(B2B) + 0.57(Online) - 2.02(Phone) + 40.8(Quantity) - 4.66(Discount) + 0.35(UnitPrice). This coefficient table also tells us the p-values of each variable. In this case the p-values for B2B, Online, and Phone are all > 0.05 which tells us they are not statistically significant. Since the Retail Store is the reference for these other store channels, these p-values tell us that these variables are no different from the retail store, which futher proves the null hypothesis.
+
+
+Section 7 - Conclusion
+
+Overall the answer to my two questions I asked are: There is not enough evidence to determine if there is any difference in Online vs Retail profits. The variables that affect profit are Quantity, Unit Price, Discount, while the storefront type doesn't differ from retail stores. There are a lot of outliers in the data which are completely out of the range of the model prediction. To properly understand this data these outliers should be remove to futher answer these questions.
